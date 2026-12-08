@@ -1,1 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none"><foreignObject x="0" y="0" width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;background:gray;display:flex;flex-direction:column;align-items:center;overflow:hidden;font-family:'Poppins',sans-serif;box-sizing:border-box;"><style>@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&amp;display=swap');*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}</style><!-- heading --><h1 style="color:white;text-align:center;font-size:28px;font-weight:600;margin:12px 0;">testing</h1><!-- image --><img src="https://wayground.com/_media/uploadedFiles/f4e049d2-56c9-49bf-b1c3-96893fd99e1d-v2" style="display:block;width:auto;height:auto;max-width:100%;max-height:calc(100vh - 65px);object-fit:contain;margin:auto;" /></div></foreignObject></svg>
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xhtml="http://www.w3.org/1999/xhtml"
+     width="100%" height="100%"
+     viewBox="0 0 1000 1000"
+     preserveAspectRatio="none">
+
+  <foreignObject x="0" y="0" width="100%" height="100%">
+    <xhtml:html>
+      <xhtml:head>
+        <xhtml:meta charset="UTF-8"/>
+        <xhtml:meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <xhtml:link rel="preconnect" href="https://fonts.googleapis.com"/>
+        <xhtml:link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
+        <xhtml:link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&amp;display=swap" rel="stylesheet"/>
+        <xhtml:style>
+          *{box-sizing:border-box}
+          html,body{width:100%;height:100%;margin:0}
+          body{background:#888;font-family:Poppins,sans-serif;overflow:hidden}
+          main{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;padding:12px}
+          h1{font-size:28px;font-weight:600;margin:0 0 12px;text-align:center}
+          img{display:block;flex:1;min-height:0;min-width:0;width:100%;height:100%;object-fit:contain}
+        </xhtml:style>
+      </xhtml:head>
+      <xhtml:body>
+        <xhtml:main>
+          <xhtml:h1>testing</xhtml:h1>
+          <xhtml:img id="image" src="https://wayground.com/_media/uploadedFiles/f4e049d2-56c9-49bf-b1c3-96893fd99e1d-v2" alt="Image"/>
+        </xhtml:main>
+        <xhtml:script>
+          const image=document.getElementById("image");
+          image.addEventListener("error",()=>console.error("Image failed to load"));
+        </xhtml:script>
+      </xhtml:body>
+    </xhtml:html>
+  </foreignObject>
+</svg>
