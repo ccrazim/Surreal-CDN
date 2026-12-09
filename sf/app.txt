@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;900&display=swap" rel="stylesheet">
+<style>
+:root{--violet:#8c52ff;--red:#ff5757;--page:#100c18;--nav:#38244f;--input:#160f20;--muted:#b9a8d6}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+/* scale */
+html{font-size:max(12px,min(2.0833vh,1.35vw))}
+body{background:var(--page);color:#fff;font-family:Poppins,"Arial Black","Helvetica Neue",Arial,sans-serif}
+button{font-family:inherit}
+/* search */
+.sui{position:absolute;inset:0;background:var(--page)}
+.sbar{display:flex;gap:.5rem;align-items:center;padding:.625rem .75rem;background:#000;border-bottom:.125rem solid var(--violet)}
+.snav{width:2.375rem;height:2.375rem;flex:0 0 auto;display:grid;place-items:center;border:.125rem solid var(--violet);border-radius:.625rem;background:var(--nav);color:#fff;cursor:pointer;padding:0}
+.snav:hover{background:#4a3066}
+.snav svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.sui form{flex:1;display:flex;margin:0}
+.url{flex:1;height:2.375rem;border:.125rem solid var(--violet);border-radius:.625rem;background:var(--input);color:#fff;padding:0 .875rem;font:600 .9375rem system-ui,"Segoe UI",sans-serif;outline:none}
+.url:focus{border-color:var(--red)}
+.sstage{position:relative;height:calc(100% - 3.75rem)}
+.sstage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;display:none}
+body.browsing .sstage iframe{display:block}
+.start{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:1.5rem}
+body.browsing .start{display:none}
+.start h1{font-size:3.6rem;font-weight:900;margin:0 0 1.125rem;-webkit-text-stroke:.0625rem #000;text-shadow:.15rem .15rem .3rem rgba(0,0,0,.6)}
+.start form{width:min(38.75rem,86vw);margin:0 auto}
+.start .url{height:3.375rem;font-size:1.0625rem;border-radius:.875rem}
+.note{margin-top:.875rem;color:var(--muted);font:500 .8125rem system-ui,"Segoe UI",sans-serif}
+.loading{position:absolute;top:0;left:0;height:.1875rem;width:0;background:var(--red);z-index:2;transition:width 8s cubic-bezier(.1,.7,.2,1)}
+body.busy .loading{width:85%}
+</style>
+</head>
+<body>
+  <div class="sui">
+    <div class="sbar">
+      <button class="snav" data-nav="back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="snav" data-nav="forward" title="Forward" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="snav" data-nav="reload" title="Reload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-.6 4"/><path d="M20 5v6h-6"/></svg></button>
+      <button class="snav" data-nav="home" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg></button>
+      <form id="topForm"><input class="url" id="topUrl" type="text" spellcheck="false" autocomplete="off" placeholder="Search or type a URL"></form>
+    </div>
+    <div class="sstage">
+      <div class="loading"></div>
+      <div class="start">
+        <div>
+          <h1>Search</h1>
+          <form id="startForm"><input class="url" id="startUrl" type="text" spellcheck="false" autocomplete="off" placeholder="Search or type a URL"></form>
+          <div class="note" id="note">Starting…</div>
+        </div>
+      </div>
+      <iframe id="view" allow="fullscreen; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe>
+    </div>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+  // config
+  const WISP = "wss://pub.education-montessori.com/wisp/";
+  const SEARCH_ENGINE = "https://duckduckgo.com/?q=%s&kl=us-en";
+  const LIBS = ["wisplive.js", "scramjet.js", "controller.api.js", "scramjet-utils.js", "libcurl.js"];
+  const $ = (id) => document.getElementById(id);
+
+  // worker
+  function activeOf(reg, ms) {
+    return new Promise((done) => {
+      const pick = () => reg.active && reg.active.state === "activated" ? reg.active : null;
+      if (pick()) return done(pick());
+      const end = setTimeout(() => done(reg.active || null), ms);
+      const watch = (w) => w && w.addEventListener("statechange", () => { if (pick()) { clearTimeout(end); done(pick()); } });
+      watch(reg.installing); watch(reg.waiting); watch(reg.active);
+      reg.addEventListener("updatefound", () => watch(reg.installing));
+    });
+  }
+
+  // ---------- search page ----------
+  (function startSearchPage() {
+    const HERE = new URL(".", location.href).pathname;
+    const note = $("note"), view = $("view"), topUrl = $("topUrl"), startUrl = $("startUrl");
+    let ctrl = null, frame = null, worker = null, editing = false;
+
+    // libs
+    const load = (src) => new Promise((ok, no) => {
+      const s = document.createElement("script");
+      s.src = HERE + src;
+      s.onload = ok;
+      s.onerror = () => no(new Error("Couldn't load " + src));
+      document.head.append(s);
+    });
+    const libs = LIBS.reduce((p, src) => p.then(() => load(src)), Promise.resolve());
+
+    // input
+    const toUrl = (text) => {
+      const t = String(text || "").trim();
+      if (!t) return null;
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
+      if (/^[^\s/?#]+\.[^\s/?#]+/.test(t) && !t.includes(" ")) return "https://" + t;
+      return SEARCH_ENGINE.replace("%s", encodeURIComponent(t));
+    };
+
+    // decode
+    const real = (u) => {
+      try {
+        const url = new URL(u, location.href);
+        if (url.origin !== location.origin) return url.href;
+        const at = url.pathname.indexOf("/http");
+        if (at !== -1) {
+          const s = decodeURIComponent(url.pathname.slice(at + 1) + url.search + url.hash);
+          if (/^https?:\/\//i.test(s)) return s;
+        }
+        return url.href;
+      } catch (e) {
+        return String(u);
+      }
+    };
+
+    // headers
+    const pairs = (h) => {
+      if (!h) return [];
+      if (Array.isArray(h)) return h.map(([k, v]) => [String(k), String(v)]);
+      if (typeof h.entries === "function") return [...h.entries()].map(([k, v]) => [String(k), String(v)]);
+      const out = [];
+      if (typeof h === "object") for (const [k, v] of Object.entries(h)) {
+        if (Array.isArray(v)) for (const x of v) out.push([k, String(x)]);
+        else out.push([k, String(v)]);
+      }
+      return out;
+    };
+
+    // reconnect
+    const wrap = (t) => {
+      const STALL_MS = 12e3, PROBE_MS = 5e3, WAIT_MS = 6e4, PROBE_URL = "https://www.gstatic.com/generate_204";
+      const DROPPED_MSG = "Your connection dropped. Press reload when you're back online.";
+      const send = t.request.bind(t);
+      const replayable = (b) => b == null || typeof b === "string" || b instanceof ArrayBuffer || ArrayBuffer.isView(b) || (typeof Blob !== "undefined" && b instanceof Blob) || b instanceof URLSearchParams;
+      const safe = (m) => /^(GET|HEAD|OPTIONS)$/i.test(String(m || "GET"));
+      const text = (err) => String((err && err.message) || err);
+      const dropped = (err) => /error code (52|55|56)\b/.test(text(err));
+      const netlike = (err) => /error code (7|28|52|55|56)\b|went silent|websocket|network/i.test(text(err));
+      const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+      const online = (until) => navigator.onLine !== false ? Promise.resolve() : new Promise((done) => {
+        const finish = () => { clearTimeout(timer); removeEventListener("online", finish); done(); };
+        const timer = setTimeout(finish, Math.max(0, until - performance.now()));
+        addEventListener("online", finish);
+      });
+      let probe = null;
+      const check = (live) => probe || (probe = new Promise((done) => {
+        const at = performance.now();
+        const tick = setInterval(() => {
+          if (live.lastIn >= at) { clearInterval(tick); done(true); }
+          else if (performance.now() - at >= PROBE_MS) { clearInterval(tick); done(false); }
+        }, 250);
+        send(new URL(PROBE_URL), "HEAD", null, [], undefined).catch(() => {});
+      }).finally(() => { probe = null; }));
+      t.request = async (remote, method, body, headers, signal) => {
+        const until = performance.now() + WAIT_MS;
+        let lost = false;
+        for (let attempt = 0; ; attempt++) {
+          const live = window.__surrealWisp, ab = new AbortController(), relay = () => ab.abort();
+          if (signal) signal.aborted ? ab.abort() : signal.addEventListener("abort", relay, { once: true });
+          const started = performance.now(), resets = live ? live.resets : 0;
+          let stalled = false, finished = false, checking = false, failStalled = null;
+          const stall = new Promise((_, reject) => { failStalled = reject; });
+          const timer = setInterval(() => {
+            if (!live || live.lastIn >= started) { clearInterval(timer); return; }
+            if (checking || performance.now() - started < STALL_MS) return;
+            checking = true;
+            check(live).then((alive) => {
+              if (finished || alive || live.lastIn >= started) { clearInterval(timer); return; }
+              clearInterval(timer);
+              stalled = true;
+              if (live.resets === resets) live.reset("no reply for " + (STALL_MS + PROBE_MS) / 1e3 + "s");
+              ab.abort();
+              failStalled(new TypeError("Wisp connection went silent"));
+            });
+          }, 1e3);
+          try {
+            const res = await Promise.race([send(remote, method, body, headers, ab.signal), stall]);
+            if (res && !Array.isArray(res.headers)) res.headers = pairs(res.headers);
+            return res;
+          } catch (err) {
+            if (signal && signal.aborted) throw err;
+            const cut = stalled || (live && live.resets > resets), offline = navigator.onLine === false;
+            lost = lost || cut || offline;
+            const again = replayable(body) && (cut || (lost && netlike(err)) || (safe(method) && (dropped(err) || (offline && netlike(err)))));
+            if (again && performance.now() < until) {
+              console.warn("[search] connection dropped; retrying.", text(err));
+              await online(until);
+              await pause(Math.min(4e3, 500 * 2 ** Math.min(attempt, 3)));
+              if (!(signal && signal.aborted) && performance.now() < until) continue;
+            }
+            if (cut || again || (lost && netlike(err))) throw new TypeError(DROPPED_MSG);
+            throw err;
+          } finally {
+            finished = true;
+            clearInterval(timer);
+            if (signal) signal.removeEventListener("abort", relay);
+          }
+        }
+      };
+      return t;
+    };
+
+    // ensure
+    let ensuring = null;
+    const ensure = () => ensuring || (ensuring = (async () => {
+      let reg = await navigator.serviceWorker.getRegistration(HERE);
+      if (!reg) reg = await navigator.serviceWorker.register(HERE + "sw.js", { scope: HERE });
+      const w = await activeOf(reg, 8e3);
+      if (ctrl && w && w !== worker) {
+        worker = w;
+        ctrl.serviceWorkerController = w;
+        ctrl.setupMessagePort();
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    })().catch((e) => console.warn("[search] worker check failed", e)).finally(() => { ensuring = null; }));
+
+    // ui
+    const busy = (on) => document.body.classList.toggle("busy", on);
+    const show = (u) => { if (!editing) topUrl.value = u; };
+    let ready = null;
+    const go = async (u) => {
+      if (!u) return;
+      document.body.classList.add("browsing");
+      show(u);
+      busy(true);
+      await ready;
+      await ensure();
+      frame.go(u);
+    };
+    const home = () => {
+      document.body.classList.remove("browsing");
+      busy(false);
+      topUrl.value = "";
+      view.removeAttribute("src");
+      startUrl.focus();
+    };
+    topUrl.addEventListener("focus", () => { editing = true; topUrl.select(); });
+    topUrl.addEventListener("blur", () => { editing = false; });
+    $("topForm").addEventListener("submit", (e) => { e.preventDefault(); topUrl.blur(); go(toUrl(topUrl.value)); });
+    $("startForm").addEventListener("submit", (e) => { e.preventDefault(); go(toUrl(startUrl.value)); startUrl.value = ""; });
+    view.addEventListener("load", () => busy(false));
+    for (const b of document.querySelectorAll(".snav")) b.addEventListener("click", async () => {
+      const n = b.dataset.nav;
+      if (n === "home") return home();
+      if (!frame || !document.body.classList.contains("browsing")) return;
+      await ensure();
+      if (n === "back") frame.back();
+      else if (n === "forward") frame.forward();
+      else { busy(true); frame.reload(); }
+    });
+
+    // boot
+    ready = (async () => {
+      if (!navigator.serviceWorker || !isSecureContext) throw new Error("This browser can't run Search here.");
+      await libs;
+      const reg = await navigator.serviceWorker.register(HERE + "sw.js", { scope: HERE });
+      worker = await activeOf(reg, 2e4);
+      if (!worker) throw new Error("Search couldn't start. Press reload.");
+      ctrl = new $scramjetController.Controller({
+        serviceworker: worker,
+        transport: wrap(new LibcurlTransport.default({ wisp: WISP })),
+        config: {
+          prefix: HERE + "~/sj/",
+          scramjetPath: HERE + "scramjet.js",
+          injectPath: HERE + "controller.inject.js",
+          wasmPath: HERE + "scramjet.wasm"
+        },
+        scramjetConfig: { flags: { ...$scramjet.defaultConfig.flags, allowFailedIntercepts: true } }
+      });
+      await ctrl.wait();
+
+      // popup
+      class Popup extends $scramjetController.ManagedPlugin {
+        constructor(open) { super("surreal-popup", []); this.open = open; }
+        install(c) {
+          this.tap(c.hooks.init.post, (x) => {
+            const client = x && x.client;
+            if (!client || typeof client.Proxy !== "function") return;
+            client.Proxy("window.open", {
+              apply: (call) => {
+                const u = call.args && call.args[0];
+                if (u != null && u !== "") this.open(real(String(u)));
+                return call.return(null);
+              }
+            });
+          });
+        }
+      }
+      const U = $scramjetUtils;
+      frame = ctrl.createFrame(view, {
+        plugins: [
+          new U.HttpCachePlugin(),
+          new U.EventHandlerPlugin(),
+          new U.LinkHandlerPlugin((u) => go(real(String(u)))),
+          new U.UrlWatcherPlugin((u) => show(real(String(u)))),
+          new Popup((u) => go(u))
+        ]
+      });
+      addEventListener("visibilitychange", () => { if (!document.hidden) ensure(); });
+      navigator.serviceWorker.addEventListener("controllerchange", () => ensure());
+      setInterval(() => { if (!document.hidden) ensure(); }, 15e3);
+    })();
+    ready.then(() => { note.textContent = ""; }, (e) => { note.textContent = e.message || String(e); console.error(e); });
+    startUrl.focus();
+  })();
+})();
+</script>
+</body>
+</html>
