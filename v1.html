@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Surreal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bar-w:9.5rem;--handle-w:1.75rem;
+  --violet:#8c52ff;--red:#ff5757;--page:#100c18;--page-end:#1c102b;--panel:#261938;
+  --nav:#38244f;--nav-sel-border:#ffc2c2;--input:#160f20;--muted:#b9a8d6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+/* scale */
+html{font-size:max(12px,min(1.1713vw,2.0833vh))}
+body{background:linear-gradient(160deg,var(--page),var(--page-end));color:#fff;font-family:Poppins,"Arial Black","Helvetica Neue",Arial,sans-serif}
+button{font-family:inherit}
+
+/* sidebar */
+.side-bar{position:fixed;top:50%;left:0;transform:translateY(-50%);width:var(--bar-w);padding:1.6rem .6rem;display:flex;flex-direction:column;gap:.7rem;background:#000;border:.125rem solid var(--violet);border-left:0;border-radius:0 .9rem .9rem 0;filter:drop-shadow(.35rem 0 .45rem rgba(0,0,0,.45)) drop-shadow(0 0 .8rem rgb(140 82 255/.14));z-index:10;transition:transform .3s ease}
+body.bar-hidden .side-bar{transform:translate(calc(-100% - .25rem),-50%)}
+.theme-button{width:100%;height:2.6rem;font-size:1.1rem;font-weight:900;color:#fff;-webkit-text-stroke:.0312rem #000;text-shadow:.1rem .1rem .2rem rgba(0,0,0,.6);background:var(--nav);border:.125rem solid var(--violet);border-radius:.45rem;cursor:pointer;transition:transform .2s ease,background .2s ease,border .2s ease}
+.theme-button:hover{transform:scale(1.04)}
+.theme-button.selected{background:var(--red);border-color:var(--nav-sel-border);color:var(--page);-webkit-text-stroke:0;text-shadow:none}
+.toggle-bar-button{position:fixed;top:50%;left:var(--bar-w);transform:translateY(-50%);width:var(--handle-w);height:4rem;padding:0;display:grid;place-items:center;color:#fff;background:#000;border:.125rem solid var(--violet);border-left:0;border-radius:0 .6rem .6rem 0;cursor:pointer;z-index:11;transition:left .3s ease}
+body.bar-hidden .toggle-bar-button{left:0}
+.toggle-bar-button svg{width:70%;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s ease}
+body.bar-hidden .toggle-bar-button svg{transform:scaleX(-1)}
+
+/* views */
+.view{position:absolute;top:0;bottom:0;right:0;left:var(--bar-w);display:none;transition:left .3s ease}
+body.bar-hidden .view{left:0}
+.view.active{display:block}
+
+/* play */
+#play{overflow:hidden}
+.play-scroll{position:absolute;inset:0;overflow-y:auto;padding:1.375rem 1.375rem 2.5rem calc(var(--handle-w) + 1.375rem)}
+.play-head{display:flex;flex-wrap:wrap;gap:.625rem;align-items:center;margin-bottom:1rem}
+.play-head h1{margin:0 .75rem 0 0;font-size:2rem;font-weight:900;-webkit-text-stroke:.0625rem #000;text-shadow:.15rem .15rem .3rem rgba(0,0,0,.6)}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{border:.125rem solid var(--violet);background:var(--nav);color:#fff;border-radius:999rem;padding:.3125rem .875rem;font-weight:600;font-size:.85rem;cursor:pointer}
+.chip.on{background:var(--red);border-color:var(--nav-sel-border);color:var(--page)}
+.find{margin-left:auto;width:min(17.5rem,100%);height:2.375rem;border:.125rem solid var(--violet);border-radius:.625rem;background:var(--input);color:#fff;padding:0 .75rem;font:600 .875rem system-ui,"Segoe UI",sans-serif;outline:none}
+.find:focus{border-color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.875rem}
+.gn-box{position:relative;aspect-ratio:1;border:.125rem solid var(--violet);border-radius:.75rem;overflow:hidden;background:var(--panel);cursor:pointer;padding:0;transition:transform .15s ease,border-color .15s ease}
+.gn-box:hover{transform:translateY(-.2rem);border-color:var(--red)}
+.gn-box img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .2s}
+.gn-box img.ok{opacity:1}
+.gn-box span{position:absolute;left:0;right:0;bottom:0;padding:1.125rem .5rem .4375rem;font-size:.8rem;font-weight:600;text-align:left;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.85));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{color:var(--muted);font:500 .875rem system-ui,"Segoe UI",sans-serif;padding:1.875rem 0}
+
+/* player */
+#player{position:absolute;inset:0;display:none;flex-direction:column;background:var(--page);z-index:3}
+#player.open{display:flex}
+.pbar{display:flex;align-items:center;gap:.625rem;padding:.625rem .75rem;background:#000;border-bottom:.125rem solid var(--violet)}
+.pbtn{height:2.25rem;min-width:2.25rem;padding:0 .75rem;border:.125rem solid var(--violet);border-radius:.625rem;background:var(--nav);color:#fff;font-weight:600;font-size:.85rem;cursor:pointer;display:flex;align-items:center;gap:.375rem}
+.pbtn:hover{background:#4a3066}
+.pbtn svg{width:1.125rem;height:1.125rem;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ptitle{font-weight:900;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcred{margin-left:auto;color:var(--muted);font:500 .75rem system-ui,"Segoe UI",sans-serif;white-space:nowrap}
+.pstage{position:relative;flex:1;background:#000}
+.pstage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.pmsg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font:500 .9375rem system-ui,"Segoe UI",sans-serif;text-align:center;padding:1.25rem}
+body.max .side-bar,body.max .toggle-bar-button{display:none}
+body.max .view{left:0}
+
+/* search */
+#search iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#search .pmsg{z-index:1}
+</style>
+</head>
+<body>
+<nav class="side-bar" aria-label="Main menu">
+  <button type="button" class="theme-button selected" data-view="play">Play</button>
+  <button type="button" class="theme-button" data-view="search">Search</button>
+</nav>
+<button type="button" class="toggle-bar-button" aria-label="Hide menu" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+
+<section class="view active" id="play">
+  <div class="play-scroll">
+  <div class="play-head">
+    <h1>Play</h1>
+    <div class="chips" id="chips"></div>
+    <input class="find" id="find" type="search" placeholder="Search games" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="status" id="playStatus">Loading games…</div>
+  </div>
+  <div id="player">
+    <div class="pbar">
+      <button class="pbtn" id="pBack" title="Back to games"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Games</button>
+      <span class="ptitle" id="pTitle"></span>
+      <span class="pcred" id="pCred"></span>
+      <button class="pbtn" id="pPop" title="Open in a new tab"><svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></svg></button>
+      <button class="pbtn" id="pFull" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <div class="pstage" id="pStage"></div>
+  </div>
+</section>
+
+<section class="view" id="search"></section>
+
+<script>
+(() => {
+  "use strict";
+  // config
+  const COVERS = "https://cdn.jsdelivr.net/gh/freebuisness/covers@main";
+  const HTML_URL = "https://cdn.jsdelivr.net/gh/freebuisness/html@main";
+  const ZONES_URLS = ["https://cdn.jsdelivr.net/gh/freebuisness/assets@main/zones.json", "https://raw.githubusercontent.com/freebuisness/assets/main/zones.json"];
+  const HIDDEN = new Set([-1,3,16,63,121,160,181,209,215,253,259,280,310,321,339,347,351,353,360,386,420,449,469,491,515,523,528,530,533,536,537,553,561,563,573,596,614,615,626,642,643,726,757,759,785,794,796,823,838,839,847,848,849,880]);
+  const FILTERS = [
+    ["all", "All", () => true], ["featured", "Featured", (g) => g.featured], ["port", "Ports", (g) => g.tags.includes("port")],
+    ["flash", "Flash", (g) => g.tags.includes("flash")], ["emulator", "Emulator", (g) => g.tags.includes("emulator")],
+    ["fnf", "FNF", (g) => g.tags.includes("fnf")], ["tools", "Tools", (g) => g.tags.includes("tools")]
+  ];
+  const $ = (id) => document.getElementById(id);
+
+  // shell
+  {
+    const BASE = (() => { try { return new URL(".", document.baseURI); } catch (e) { return null; } })();
+
+    // nav
+    const show = (name) => {
+      for (const b of document.querySelectorAll(".theme-button")) b.classList.toggle("selected", b.dataset.view === name);
+      for (const v of document.querySelectorAll(".view")) v.classList.toggle("active", v.id === name);
+      if (name === "search") openSearch();
+    };
+    for (const b of document.querySelectorAll(".theme-button")) b.addEventListener("click", () => show(b.dataset.view));
+    const toggle = document.querySelector(".toggle-bar-button");
+    toggle.addEventListener("click", () => {
+      const hidden = document.body.classList.toggle("bar-hidden");
+      toggle.setAttribute("aria-expanded", String(!hidden));
+      toggle.setAttribute("aria-label", hidden ? "Show menu" : "Hide menu");
+    });
+
+    // zones
+    async function zones() {
+      let last = new Error("no zones");
+      for (const url of ZONES_URLS) {
+        try {
+          const r = await fetch(url, { cache: "no-store" });
+          if (!r.ok) throw new Error("HTTP " + r.status + " from " + url);
+          const text = await r.text();
+          try { return JSON.parse(text); }
+          // commas
+          catch (e) { return JSON.parse(text.replace(/,(\s*[\]}])/g, "$1")); }
+        } catch (e) { last = e; console.warn("[play] zones.json failed:", url, e); }
+      }
+      throw last;
+    }
+    const fill = (s) => String(s || "").replace("{COVER_URL}", COVERS).replace("{HTML_URL}", HTML_URL);
+
+    // grid
+    let games = [], filter = "all";
+    const grid = $("grid"), find = $("find"), status = $("playStatus"), chips = $("chips");
+    const seen = "IntersectionObserver" in window ? new IntersectionObserver((list) => {
+      for (const e of list) if (e.isIntersecting) { e.target.src = e.target.dataset.src; seen.unobserve(e.target); }
+    }, { rootMargin: "300px 0px" }) : null;
+    const tiles = new Map();
+    const tile = (g) => {
+      if (tiles.has(g.id)) return tiles.get(g.id);
+      const b = document.createElement("button");
+      b.className = "gn-box";
+      b.type = "button";
+      b.title = g.name;
+      const img = document.createElement("img");
+      img.alt = "";
+      img.dataset.src = g.img;
+      img.addEventListener("load", () => img.classList.add("ok"));
+      const label = document.createElement("span");
+      label.textContent = g.name;
+      b.append(img, label);
+      b.addEventListener("click", () => play(g));
+      if (seen) seen.observe(img); else img.src = g.img;
+      tiles.set(g.id, b);
+      return b;
+    };
+    const render = () => {
+      const q = find.value.trim().toLowerCase();
+      const match = FILTERS.find((f) => f[0] === filter)[2];
+      const list = games.filter((g) => match(g) && (!q || g.name.toLowerCase().includes(q)));
+      grid.replaceChildren(...list.map(tile));
+      status.textContent = list.length ? "" : (games.length ? "No games match that." : status.textContent);
+    };
+    for (const [id, label] of FILTERS) {
+      const c = document.createElement("button");
+      c.className = "chip" + (id === filter ? " on" : "");
+      c.type = "button";
+      c.textContent = label;
+      c.addEventListener("click", () => {
+        filter = id;
+        for (const x of chips.children) x.classList.toggle("on", x === c);
+        render();
+      });
+      chips.append(c);
+    }
+    find.addEventListener("input", render);
+    zones().then((z) => {
+      const list = Array.isArray(z) ? z : z.games || z.zones || [];
+      games = list
+        .filter((g) => g && g.id != null && Number.isFinite(Number(g.id)) && !HIDDEN.has(Number(g.id)))
+        .map((g) => {
+          const url = String(g.url || "");
+          return {
+            id: Number(g.id),
+            name: g.name ? String(g.name) : String(g.id),
+            img: fill(g.cover) || `${COVERS}/${g.id}.png`,
+            external: url !== "" && !url.startsWith("{HTML_URL}"),
+            href: fill(url),
+            tags: Array.isArray(g.special) ? g.special : [],
+            featured: g.featured === true,
+            author: g.author ? String(g.author) : ""
+          };
+        })
+        .sort((a, b) => a.id - b.id);
+      status.textContent = "";
+      render();
+    }).catch((e) => {
+      console.error("Failed to load the game list:", e);
+      status.textContent = "The game list didn't load. Check your connection and reopen this page.";
+    });
+
+    // player
+    const player = $("player"), stage = $("pStage");
+    let current = null, blobUrl = null;
+    const clean = (html, href) => {
+      let out = String(html)
+        .replace(/<script[^>]*googletagmanager\.com[^>]*>\s*<\/script>/gi, "")
+        .replace(/<script>\s*window\.dataLayer[\s\S]*?<\/script>/gi, "");
+      if (!/<base\s/i.test(out)) {
+        const base = `<base href="${new URL(".", href).href}">`;
+        out = /<head[^>]*>/i.test(out) ? out.replace(/<head[^>]*>/i, (m) => m + base) : base + out;
+      }
+      return out;
+    };
+    const message = (box, text) => {
+      const m = document.createElement("div");
+      m.className = "pmsg";
+      m.textContent = text;
+      box.replaceChildren(m);
+    };
+    async function play(g) {
+      if (g.external) { window.open(g.href, "_blank", "noopener"); return; }
+      current = g;
+      $("pTitle").textContent = g.name;
+      $("pCred").textContent = g.author ? "Credits: " + g.author : "";
+      player.classList.add("open");
+      message(stage, "Loading " + g.name + "…");
+      try {
+        const r = await fetch(g.href, { cache: "force-cache" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const html = clean(await r.text(), g.href);
+        if (current !== g) return;
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        blobUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        const f = document.createElement("iframe");
+        f.allow = "fullscreen; autoplay; gamepad; keyboard-map; screen-wake-lock; clipboard-read; clipboard-write";
+        f.allowFullscreen = true;
+        f.srcdoc = html;
+        stage.replaceChildren(f);
+        f.addEventListener("load", () => { try { f.focus(); } catch (e) {} });
+      } catch (e) {
+        if (current === g) message(stage, "This game didn't load. Go back and try it again.");
+        console.error("[play] game failed", g.id, e);
+      }
+    }
+    const close = () => {
+      current = null;
+      player.classList.remove("open");
+      document.body.classList.remove("max");
+      stage.replaceChildren();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+    $("pBack").addEventListener("click", close);
+    $("pPop").addEventListener("click", () => { if (blobUrl) window.open(blobUrl, "_blank"); });
+    $("pFull").addEventListener("click", async () => {
+      if (document.body.classList.contains("max")) { document.body.classList.remove("max"); return; }
+      if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+      try {
+        if (!document.fullscreenEnabled) throw new Error("no fullscreen");
+        await Promise.race([stage.requestFullscreen(), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 800))]);
+        if (!document.fullscreenElement) throw new Error("denied");
+      } catch (e) {
+        // fallback
+        document.body.classList.add("max");
+      }
+    });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("max")) document.body.classList.remove("max"); });
+
+    // search
+    let searchStarted = false;
+    async function openSearch() {
+      if (searchStarted) return;
+      searchStarted = true;
+      const box = $("search");
+      if (!BASE || !/^https?:$/.test(BASE.protocol) || !("serviceWorker" in navigator) || !window.isSecureContext) {
+        message(box, "Search only works when this page is opened from the web.");
+        searchStarted = false;
+        return;
+      }
+      message(box, "Starting Search…");
+      try {
+        const scope = new URL("sf/", BASE);
+        const reg = await navigator.serviceWorker.register(new URL("sw.js", scope).href, { scope: scope.href });
+        if (!(await activeOf(reg, 2e4))) throw new Error("timeout");
+        const f = document.createElement("iframe");
+        f.allow = "fullscreen; autoplay; clipboard-read; clipboard-write";
+        f.allowFullscreen = true;
+        f.src = new URL("app.html", scope).href;
+        box.replaceChildren(f);
+      } catch (e) {
+        console.error("[search] start failed", e);
+        message(box, "Search couldn't start. Reopen this page and try again.");
+        searchStarted = false;
+      }
+    }
+  }
+
+  // worker
+  function activeOf(reg, ms) {
+    return new Promise((done) => {
+      const pick = () => reg.active && reg.active.state === "activated" ? reg.active : null;
+      if (pick()) return done(pick());
+      const end = setTimeout(() => done(reg.active || null), ms);
+      const watch = (w) => w && w.addEventListener("statechange", () => { if (pick()) { clearTimeout(end); done(pick()); } });
+      watch(reg.installing); watch(reg.waiting); watch(reg.active);
+      reg.addEventListener("updatefound", () => watch(reg.installing));
+    });
+  }
+
+})();
+</script>
+</body>
+</html>
